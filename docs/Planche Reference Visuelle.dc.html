@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #131619; }
+  * { box-sizing: border-box; }
+  ::selection { background: #6fa94b; color: #0e1013; }
+</style>
+</helmet>
+
+<div style="max-width:1280px; margin:0 auto; padding:44px 36px 72px; font-family:'Space Grotesk',system-ui,sans-serif; color:#E7EBEE; background:#131619; background-image:radial-gradient(circle at 18% 0%, rgba(111,169,75,0.05), transparent 42%); position:relative;">
+
+  <header style="display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding-bottom:26px; border-bottom:1px solid #2A3138; margin-bottom:40px;">
+    <div>
+      <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2.5px; color:#6FA94B; text-transform:uppercase; margin-bottom:14px;">City Builder · Phase 1 · Art Target</div>
+      <h1 style="font-size:40px; font-weight:700; margin:0; letter-spacing:-0.02em; line-height:1.02;">Planche de référence visuelle</h1>
+      <p style="font-size:15px; color:#8B949E; margin:12px 0 0; max-width:680px; line-height:1.5;">Top-down procédural, art 100% bâti en code. Recopie ces RGB dans <span style="font-family:'JetBrains Mono',monospace; color:#C8AA78;">TextureGen.cpp</span> et les seuils dans <span style="font-family:'JetBrains Mono',monospace; color:#C8AA78;">Config.h</span>. <span style="color:#C3CAD1;">Change de palette dans le panneau Tweaks &rarr;</span></p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; flex-shrink:0; text-align:right;">
+      <span style="font-family:'Silkscreen',monospace; font-size:10px; letter-spacing:1px; color:#0E1013; background:#6FA94B; border-radius:6px; padding:8px 13px;">Palette : <span id="pal-name">Verts naturels</span></span>
+      <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#8B949E; background:#1C2026; border:1px solid #2C333B; border-radius:6px; padding:6px 12px;">raylib 5.5 · TILE 24px</span>
+    </div>
+  </header>
+
+  <!-- SCENE -->
+  <section style="margin-bottom:40px;">
+    <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">01 — Scène cible</div>
+    <h2 style="font-size:24px; font-weight:600; margin:0 0 4px; letter-spacing:-0.01em;">À quoi le jeu doit ressembler</h2>
+    <p style="font-size:14px; color:#8B949E; margin:0 0 18px; max-width:760px; line-height:1.5;">Rendu à l'échelle 1:1 du jeu (24 px / tuile). Lecture en &lt;1 s : eau sombre, herbe en valeur médiane, forêts &amp; pierres en amas, citoyens saturés qui <span id="pop-word" style="color:#E65A32; font-weight:600;">pop</span>.</p>
+    <div style="background:#1A1E23; border:1px solid #2C333B; border-radius:12px; padding:12px; display:flex; justify-content:center; overflow:hidden;">
+      <canvas id="scene-canvas" width="1152" height="288" style="width:1152px; height:288px; image-rendering:pixelated; display:block; border-radius:6px;"></canvas>
+    </div>
+  </section>
+
+  <!-- ZOOM DETAIL -->
+  <section style="margin-bottom:48px;">
+    <div style="display:grid; grid-template-columns:1fr 300px; gap:20px; align-items:stretch;">
+      <div style="background:#1A1E23; border:1px solid #2C333B; border-radius:12px; padding:12px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+        <canvas id="zoom-canvas" width="864" height="432" style="width:100%; height:auto; image-rendering:pixelated; display:block; border-radius:6px;"></canvas>
+      </div>
+      <div style="background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:22px; display:flex; flex-direction:column; justify-content:center; gap:14px;">
+        <div style="font-family:'Silkscreen',monospace; font-size:10px; letter-spacing:1.5px; color:#6FA94B; text-transform:uppercase;">Détail ×3</div>
+        <div style="font-size:17px; font-weight:600;">L'artisanat pixel</div>
+        <div style="font-size:12.5px; color:#8B949E; line-height:1.6;">De près, ce qui fait le look : la <strong style="color:#C3CAD1;">canopée en blob</strong> avec bord assombri, le <strong style="color:#C3CAD1;">ridge clair</strong> du toit, le <strong style="color:#C3CAD1;">liseré sombre</strong> du citoyen. Aucun pixel n'est plat — value-noise partout.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TERRAIN -->
+  <section style="margin-bottom:48px;">
+    <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">02 — Palette terrain</div>
+    <h2 style="font-size:24px; font-weight:600; margin:0 0 4px; letter-spacing:-0.01em;">5 tuiles, une famille de couleurs</h2>
+    <p style="font-size:14px; color:#8B949E; margin:0 0 18px; max-width:760px; line-height:1.5;">Jitter de <em>valeur</em> (luminosité) uniquement, via value-noise basse fréquence. Patchs 3&times;3 tuiles en pixels réels.</p>
+    <div style="display:flex; gap:14px;">
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:16px;">
+        <canvas id="tile-water" width="192" height="192" style="width:100%; height:auto; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; margin-bottom:14px;"></canvas>
+        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">Water</div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:6px;"><span id="hex-water">#285A8C</span></div>
+        <div style="font-size:12px; color:#8B949E; line-height:1.45;">rgb(<span id="rgb-water">40,90,140</span>) · sombre · ripple · <span style="color:#C77;">bloquant</span></div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:16px;">
+        <canvas id="tile-grass" width="192" height="192" style="width:100%; height:auto; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; margin-bottom:14px;"></canvas>
+        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">Grass</div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:6px;"><span id="hex-grass">#5A8C3C</span></div>
+        <div style="font-size:12px; color:#8B949E; line-height:1.45;">rgb(<span id="rgb-grass">90,140,60</span>) · médiane · ±14 · <span style="color:#7A8;">marchable</span></div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:16px;">
+        <canvas id="tile-dirt" width="192" height="192" style="width:100%; height:auto; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; margin-bottom:14px;"></canvas>
+        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">Dirt</div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:6px;"><span id="hex-dirt">#7A5C3C</span></div>
+        <div style="font-size:12px; color:#8B949E; line-height:1.45;">rgb(<span id="rgb-dirt">122,92,60</span>) · berges · ±14 · <span style="color:#7A8;">marchable</span></div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:16px;">
+        <canvas id="tile-forest" width="192" height="192" style="width:100%; height:auto; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; margin-bottom:14px;"></canvas>
+        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">Forest</div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:6px;"><span id="hex-forest">#285C28 + #4A3424</span></div>
+        <div style="font-size:12px; color:#8B949E; line-height:1.45;">herbe + canopée + tronc · <span style="color:#C77;">bloquant</span> · 20 bois</div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:16px;">
+        <canvas id="tile-stone" width="192" height="192" style="width:100%; height:auto; aspect-ratio:1; image-rendering:pixelated; display:block; border-radius:6px; margin-bottom:14px;"></canvas>
+        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">Stone Deposit</div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:6px;"><span id="hex-stone">#7A7A82 / #585864</span></div>
+        <div style="font-size:12px; color:#8B949E; line-height:1.45;">herbe + roche / bord · <span style="color:#C77;">bloquant</span> · 30 pierre</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- BUILDINGS -->
+  <section style="margin-bottom:48px;">
+    <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">03 — Bâtiments</div>
+    <h2 style="font-size:24px; font-weight:600; margin:0 0 4px; letter-spacing:-0.01em;">Lisibles en un coup d'œil (2×2 tuiles)</h2>
+    <p style="font-size:14px; color:#8B949E; margin:0 0 18px; max-width:760px; line-height:1.5;">Toit vu de dessus : base + ridge plus clair + bordure sombre = relief immédiat. Un accent coloré dit le métier.</p>
+    <div style="display:flex; gap:16px;">
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:20px; display:flex; gap:20px; align-items:center;">
+        <div data-grass="1" style="background:#5a8c3c; border-radius:8px; padding:14px; flex-shrink:0;">
+          <canvas id="b-store" width="156" height="156" style="width:156px; height:156px; image-rendering:pixelated; display:block;"></canvas>
+        </div>
+        <div>
+          <div style="font-weight:600; font-size:16px; margin-bottom:4px;">Storehouse</div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#C8AA78; margin-bottom:8px;">base <span id="hex-store">#6E5032</span></div>
+          <div style="font-size:12.5px; color:#8B949E; line-height:1.5; margin-bottom:10px;">Toit + baie de déchargement tan. Point de dépôt global.</div>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#E7EBEE; background:#262C33; border-radius:5px; padding:3px 9px;">50 bois</span>
+        </div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:20px; display:flex; gap:20px; align-items:center;">
+        <div data-grass="1" style="background:#5a8c3c; border-radius:8px; padding:14px; flex-shrink:0;">
+          <canvas id="b-wood" width="156" height="156" style="width:156px; height:156px; image-rendering:pixelated; display:block;"></canvas>
+        </div>
+        <div>
+          <div style="font-weight:600; font-size:16px; margin-bottom:4px;">Woodcutter</div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#C8AA78; margin-bottom:8px;">base <span id="hex-wood">#8C4630</span></div>
+          <div style="font-size:12.5px; color:#8B949E; line-height:1.5; margin-bottom:10px;">Toit + marqueur vert forestier + rondins.</div>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#E7EBEE; background:#262C33; border-radius:5px; padding:3px 9px;">30 bois</span>
+        </div>
+      </div>
+
+      <div style="flex:1; background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:20px; display:flex; gap:20px; align-items:center;">
+        <div data-grass="1" style="background:#5a8c3c; border-radius:8px; padding:14px; flex-shrink:0;">
+          <canvas id="b-quarry" width="156" height="156" style="width:156px; height:156px; image-rendering:pixelated; display:block;"></canvas>
+        </div>
+        <div>
+          <div style="font-weight:600; font-size:16px; margin-bottom:4px;">Quarry</div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#C8AA78; margin-bottom:8px;">base <span id="hex-quarry">#6E6E76</span></div>
+          <div style="font-size:12.5px; color:#8B949E; line-height:1.5; margin-bottom:10px;">Toit gris + amas de pierres. Récolte la pierre.</div>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#E7EBEE; background:#262C33; border-radius:5px; padding:3px 9px;">40 bois</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CITIZEN + HUD -->
+  <section style="margin-bottom:48px; display:grid; grid-template-columns:340px 1fr; gap:20px;">
+
+    <div>
+      <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">04 — Citoyen</div>
+      <div style="background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:22px; display:flex; flex-direction:column; gap:16px; height:calc(100% - 35px);">
+        <div data-grass="1" style="background:#5a8c3c; border-radius:8px; padding:20px 0; display:flex; align-items:center; justify-content:center;">
+          <canvas id="citizen-canvas" width="84" height="108" style="width:84px; height:108px; image-rendering:pixelated; display:block;"></canvas>
+        </div>
+        <div>
+          <div style="font-weight:600; font-size:16px; margin-bottom:6px;">L'agent doit pop</div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:13px; color:#C8AA78; margin-bottom:8px;"><span id="hex-citizen">#E65A32</span></div>
+          <div style="font-size:12.5px; color:#8B949E; line-height:1.55;">Couleur saturée <strong>hors palette terrain</strong> + liseré sombre. Seul élément animé : l'œil doit le suivre. Sa teinte s'adapte à chaque palette pour rester contrastée.</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">05 — HUD</div>
+      <div style="background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:22px; height:calc(100% - 35px); display:flex; flex-direction:column; justify-content:space-between; gap:18px;">
+        <p style="font-size:14px; color:#8B949E; margin:0; line-height:1.5;">Barre supérieure semi-opaque, mono, contraste fort sur le terrain. Ressources à gauche, build à droite.</p>
+
+        <div style="background:rgba(14,17,20,0.88); border:1px solid #2C333B; border-radius:10px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; font-family:'JetBrains Mono',monospace;">
+          <div style="display:flex; gap:26px; align-items:center;">
+            <div style="display:flex; align-items:center; gap:9px;"><span id="hud-wood" style="width:14px; height:14px; border-radius:3px; background:#8C4630;"></span><span style="font-size:12px; color:#8B949E; letter-spacing:1px;">WOOD</span><b style="font-size:15px; color:#E7EBEE;">142</b></div>
+            <div style="display:flex; align-items:center; gap:9px;"><span id="hud-stone" style="width:14px; height:14px; border-radius:3px; background:#7A7A82;"></span><span style="font-size:12px; color:#8B949E; letter-spacing:1px;">STONE</span><b style="font-size:15px; color:#E7EBEE;">38</b></div>
+            <div style="display:flex; align-items:center; gap:9px;"><span id="hud-cit" style="width:14px; height:14px; border-radius:3px; background:#E65A32;"></span><span style="font-size:12px; color:#8B949E; letter-spacing:1px;">CITIZENS</span><b style="font-size:15px; color:#E7EBEE;">6</b></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:12px; color:#8B949E; letter-spacing:1px;">BUILD</span>
+            <span style="font-size:12.5px; color:#0E1013; background:#6FA94B; border-radius:5px; padding:4px 11px; font-weight:600;">Woodcutter · [2]</span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; font-family:'JetBrains Mono',monospace; font-size:11.5px;">
+          <span style="color:#8B949E; background:#262C33; border-radius:5px; padding:5px 10px;">1 Storehouse</span>
+          <span style="color:#8B949E; background:#262C33; border-radius:5px; padding:5px 10px;">2 Woodcutter</span>
+          <span style="color:#8B949E; background:#262C33; border-radius:5px; padding:5px 10px;">3 Quarry</span>
+          <span style="color:#8B949E; background:#262C33; border-radius:5px; padding:5px 10px;">Esc / 0 sortir</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- GOLDEN RULES -->
+  <section>
+    <div style="font-family:'Silkscreen',monospace; font-size:11px; letter-spacing:2px; color:#6FA94B; text-transform:uppercase; margin-bottom:12px;">06 — Règles d'or</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+
+      <div style="background:#1C2026; border:1px solid #2C333B; border-radius:12px; padding:24px;">
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display:flex; gap:12px;"><span style="font-family:'JetBrains Mono',monospace; color:#6FA94B; font-size:13px; flex-shrink:0;">01</span><div style="font-size:13.5px; color:#C3CAD1; line-height:1.5;"><strong style="color:#E7EBEE;">Palette serrée.</strong> 5–6 teintes max, même saturation. Contraste de valeur entre marchable (clair) et bloquant (sombre).</div></div>
+          <div style="display:flex; gap:12px;"><span style="font-family:'JetBrains Mono',monospace; color:#6FA94B; font-size:13px; flex-shrink:0;">02</span><div style="font-size:13.5px; color:#C3CAD1; line-height:1.5;"><strong style="color:#E7EBEE;">Jitter cohérent.</strong> Value-noise basse fréquence, pas de random par pixel. Module la luminosité, jamais la teinte.</div></div>
+          <div style="display:flex; gap:12px;"><span style="font-family:'JetBrains Mono',monospace; color:#6FA94B; font-size:13px; flex-shrink:0;">03</span><div style="font-size:13.5px; color:#C3CAD1; line-height:1.5;"><strong style="color:#E7EBEE;">Bâtiments contrastés.</strong> Toit clair + base sombre + 1 accent métier. Le contraste avec le sol fait tout.</div></div>
+          <div style="display:flex; gap:12px;"><span style="font-family:'JetBrains Mono',monospace; color:#6FA94B; font-size:13px; flex-shrink:0;">04</span><div style="font-size:13.5px; color:#C3CAD1; line-height:1.5;"><strong style="color:#E7EBEE;">Agents saturés.</strong> Couleur hors palette terrain + liseré. C'est ce qui rend la simulation lisible.</div></div>
+          <div style="display:flex; gap:12px;"><span style="font-family:'JetBrains Mono',monospace; color:#6FA94B; font-size:13px; flex-shrink:0;">05</span><div style="font-size:13.5px; color:#C3CAD1; line-height:1.5;"><strong style="color:#E7EBEE;">Hiérarchie tonale.</strong> Terrain désaturé → bâtiments contraste moyen → agents saturation max = profondeur sans isométrie.</div></div>
+        </div>
+      </div>
+
+      <div style="background:#0E1013; border:1px solid #2C333B; border-radius:12px; padding:22px; font-family:'JetBrains Mono',monospace; font-size:12.5px; line-height:1.85; overflow:auto;">
+        <div style="color:#5A6470;">// Config.h — seuils (constants)</div>
+        <div><span style="color:#7E8C9A;">WATER_LEVEL</span>   = <span style="color:#C8AA78;">-0.25f</span></div>
+        <div><span style="color:#7E8C9A;">FOREST_THRESH</span> = <span style="color:#C8AA78;"> 0.35f</span></div>
+        <div><span style="color:#7E8C9A;">STONE_THRESH</span>  = <span style="color:#C8AA78;"> 0.60f</span></div>
+        <div style="height:14px;"></div>
+        <div style="color:#5A6470;">// TextureGen.cpp — base RGB (<span id="code-name">Verts naturels</span>)</div>
+        <div><span style="color:#7DA8D8;">Water</span>   {<span id="code-water" style="color:#C8AA78;">40, 90,140</span>} + ripple</div>
+        <div><span style="color:#8FC56A;">Grass</span>   {<span id="code-grass" style="color:#C8AA78;">90,140, 60</span>} ±14 val</div>
+        <div><span style="color:#C8A06A;">Dirt</span>    {<span id="code-dirt" style="color:#C8AA78;">122,92, 60</span>} ±14 val</div>
+        <div><span style="color:#5FA85A;">Forest</span>  grass + {<span id="code-forest" style="color:#C8AA78;">40,92,40</span>}</div>
+        <div><span style="color:#A8AAB4;">Stone</span>   grass + {<span id="code-stone" style="color:#C8AA78;">122,122,130</span>}</div>
+        <div><span style="color:#E65A32;">Citizen</span> {<span id="code-citizen" style="color:#C8AA78;">230,90,50</span>} saturé</div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:2200},&quot;palette&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;Verts naturels&quot;,&quot;options&quot;:[&quot;Verts naturels&quot;,&quot;Ocre chaud&quot;,&quot;Nordique froid&quot;],&quot;tsType&quot;:&quot;string&quot;},&quot;seed&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;min&quot;:0,&quot;max&quot;:12,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;},&quot;showSceneGrid&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  themes() {
+    return {
+      'Verts naturels': {
+        water: [40, 90, 140], grass: [90, 140, 60], dirt: [122, 92, 60],
+        canopy: [40, 92, 40], trunk: [74, 52, 36], rock: [122, 122, 130], rockEdge: [88, 88, 100],
+        store: [112, 82, 52], wood: [142, 72, 50], quarry: [112, 112, 120], citizen: [230, 90, 50]
+      },
+      'Ocre chaud': {
+        water: [44, 116, 126], grass: [140, 150, 74], dirt: [154, 112, 66],
+        canopy: [86, 108, 48], trunk: [88, 60, 34], rock: [156, 144, 118], rockEdge: [116, 102, 80],
+        store: [128, 94, 54], wood: [152, 88, 48], quarry: [144, 130, 110], citizen: [30, 165, 200]
+      },
+      'Nordique froid': {
+        water: [34, 70, 116], grass: [82, 126, 98], dirt: [104, 98, 88],
+        canopy: [40, 88, 74], trunk: [70, 60, 54], rock: [112, 120, 134], rockEdge: [78, 86, 100],
+        store: [98, 92, 84], wood: [116, 86, 72], quarry: [106, 114, 126], citizen: [240, 150, 40]
+      }
+    };
+  }
+  hash(x, y, s) {
+    let h = (x | 0) * 374761393 + (y | 0) * 668265263 + (s | 0) * 1442695040;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  vnoise(x, y, s) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = this.hash(xi, yi, s), b = this.hash(xi + 1, yi, s);
+    const c = this.hash(xi, yi + 1, s), d = this.hash(xi + 1, yi + 1, s);
+    return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+  }
+  cl(v) { return v < 0 ? 0 : v > 255 ? 255 : v | 0; }
+  toHex(c) { return '#' + c.map(v => this.cl(v).toString(16).padStart(2, '0').toUpperCase()).join(''); }
+  pad3(c) { return c.map(v => String(this.cl(v)).padStart(3, ' ')).join(','); }
+
+  baseJitter(gx, gy, base, amp) {
+    const n = this.vnoise(gx * 0.13, gy * 0.13, 11);
+    const j = (n - 0.5) * 2 * amp;
+    let r = base[0] + j, g = base[1] + j, b = base[2] + j;
+    const sp = this.vnoise(gx * 0.85, gy * 0.85, 7);
+    if (sp < 0.07) { r -= 22; g -= 22; b -= 12; }
+    else if (sp > 0.94) { r += 12; g += 16; b += 8; }
+    return [r, g, b];
+  }
+
+  terrainColor(type, gx, gy) {
+    const T = this.T;
+    const lx = ((gx % 24) + 24) % 24, ly = ((gy % 24) + 24) % 24;
+    const tx = Math.floor(gx / 24), ty = Math.floor(gy / 24);
+    let r, g, b;
+    if (type === 'water') {
+      r = T.water[0]; g = T.water[1]; b = T.water[2];
+      const n = this.vnoise(gx * 0.15, gy * 0.15, 11);
+      const j = (n - 0.5) * 2 * 10;
+      r += j; g += j; b += j;
+      const rip = this.vnoise(gx * 0.22, gy * 0.16, 5);
+      if (rip > 0.72) { r += 22; g += 30; b += 34; }
+      return [this.cl(r), this.cl(g), this.cl(b)];
+    }
+    if (type === 'dirt') { [r, g, b] = this.baseJitter(gx, gy, T.dirt, 14); return [this.cl(r), this.cl(g), this.cl(b)]; }
+    if (type === 'grass') { [r, g, b] = this.baseJitter(gx, gy, T.grass, 14); return [this.cl(r), this.cl(g), this.cl(b)]; }
+    if (type === 'forest') {
+      [r, g, b] = this.baseJitter(gx, gy, T.grass, 14);
+      const cx = 12 + (this.hash(tx, ty, 3) - 0.5) * 3;
+      const cy = 11 + (this.hash(tx, ty, 4) - 0.5) * 3;
+      const edge = (this.vnoise(gx * 0.5, gy * 0.5, 3) - 0.5) * 3;
+      const dist = Math.hypot(lx - cx, ly - cy);
+      const rad = 8 + edge;
+      if (dist < rad) {
+        const cn = this.vnoise(gx * 0.3, gy * 0.3, 9);
+        const cj = (cn - 0.5) * 2 * 12;
+        r = T.canopy[0] + cj; g = T.canopy[1] + cj; b = T.canopy[2] + cj;
+        if (dist > rad - 2) { r -= 16; g -= 18; b -= 16; }
+        else if (cn > 0.7) { r += 12; g += 20; b += 10; }
+      }
+      if (lx >= 11 && lx <= 12 && ly >= Math.floor(cy) + 5 && ly <= Math.floor(cy) + 9) { r = T.trunk[0]; g = T.trunk[1]; b = T.trunk[2]; }
+      return [this.cl(r), this.cl(g), this.cl(b)];
+    }
+    if (type === 'stone') {
+      [r, g, b] = this.baseJitter(gx, gy, T.grass, 14);
+      const cx = 12 + (this.hash(tx, ty, 13) - 0.5) * 2;
+      const cy = 12 + (this.hash(tx, ty, 14) - 0.5) * 2;
+      const edge = (this.vnoise(gx * 0.6, gy * 0.6, 15) - 0.5) * 4;
+      const dist = Math.hypot(lx - cx, ly - cy);
+      const rad = 7 + edge;
+      if (dist < rad) {
+        const rn = this.vnoise(gx * 0.4, gy * 0.4, 17);
+        const rj = (rn - 0.5) * 2 * 14;
+        r = T.rock[0] + rj; g = T.rock[1] + rj; b = T.rock[2] + rj;
+        if (dist > rad - 2) { r = T.rockEdge[0]; g = T.rockEdge[1]; b = T.rockEdge[2]; }
+        else if (rn > 0.75) { r += 22; g += 22; b += 24; }
+      }
+      return [this.cl(r), this.cl(g), this.cl(b)];
+    }
+    return T.grass.slice();
+  }
+
+  terrainCanvas(type, w, h, gx0, gy0) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const col = this.terrainColor(type, gx0 + x, gy0 + y);
+      const i = (y * w + x) * 4;
+      img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0); return c;
+  }
+
+  buildingCanvas(type) {
+    const T = this.T;
+    const base = type === 'storehouse' ? T.store : type === 'woodcutter' ? T.wood : T.quarry;
+    const ridge = [base[0] + 42, base[1] + 36, base[2] + 30];
+    const border = [base[0] - 34, base[1] - 26, base[2] - 18];
+    const S = 48; const c = document.createElement('canvas'); c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+    const set = (x, y, r, g, b, a) => {
+      ctx.fillStyle = 'rgba(' + this.cl(r) + ',' + this.cl(g) + ',' + this.cl(b) + ',' + (a === undefined ? 1 : a) + ')';
+      ctx.fillRect(x, y, 1, 1);
+    };
+    for (let x = 8; x < 44; x++) for (let y = 44; y < 47; y++) set(x, y, 0, 0, 0, 0.30);
+    for (let y = 5; y < 44; y++) for (let x = 6; x < 43; x++) {
+      const n = this.vnoise(x * 0.35, y * 0.35, type.length + 5);
+      const j = (n - 0.5) * 2 * 7;
+      const pitch = y < 24 ? 10 : -9;
+      set(x, y, base[0] + j + pitch, base[1] + j + pitch, base[2] + j + pitch);
+    }
+    for (let x = 6; x < 43; x++) { set(x, 23, ridge[0], ridge[1], ridge[2]); set(x, 24, ridge[0] - 12, ridge[1] - 12, ridge[2] - 12); }
+    for (let x = 6; x < 43; x++) { set(x, 5, border[0], border[1], border[2]); set(x, 42, border[0], border[1], border[2]); }
+    for (let y = 5; y < 43; y++) { set(6, y, border[0], border[1], border[2]); set(42, y, border[0], border[1], border[2]); }
+    if (type === 'storehouse') {
+      for (let y = 33; y < 42; y++) for (let x = 18; x < 31; x++) set(x, y, 200, 170, 118);
+      for (let y = 33; y < 42; y++) { set(18, y, 120, 96, 60); set(30, y, 120, 96, 60); }
+      for (let x = 18; x < 31; x++) set(x, 33, 120, 96, 60);
+      for (let y = 34; y < 41; y++) set(24, y, 150, 124, 84);
+    } else if (type === 'woodcutter') {
+      const mk = [T.canopy[0] + 18, T.canopy[1] + 26, T.canopy[2] + 8];
+      for (let y = 7; y < 14; y++) for (let x = 33; x < 41; x++) set(x, y, mk[0], mk[1], mk[2]);
+      for (let y = 7; y < 14; y++) set(33, y, mk[0] - 22, mk[1] - 38, mk[2] - 16);
+      for (let x = 33; x < 41; x++) { set(x, 7, mk[0] - 22, mk[1] - 38, mk[2] - 16); set(x, 13, mk[0] - 22, mk[1] - 38, mk[2] - 16); }
+      for (let x = 14; x < 24; x++) { set(x, 38, T.trunk[0] + 46, T.trunk[1] + 28, T.trunk[2] + 10); set(x, 40, T.trunk[0] + 60, T.trunk[1] + 40, T.trunk[2] + 18); }
+    } else {
+      for (let y = 32; y < 42; y++) for (let x = 28; x < 40; x++) {
+        const n = this.vnoise(x * 0.5, y * 0.5, 2);
+        set(x, y, T.rock[0] + (n - 0.5) * 30, T.rock[1] + (n - 0.5) * 30, T.rock[2] + (n - 0.5) * 30);
+      }
+      for (let y = 32; y < 42; y++) set(28, y, T.rockEdge[0], T.rockEdge[1], T.rockEdge[2]);
+      for (let x = 28; x < 40; x++) set(x, 32, T.rockEdge[0], T.rockEdge[1], T.rockEdge[2]);
+    }
+    return c;
+  }
+
+  citizenCanvas() {
+    const body = this.T.citizen;
+    const W = 14, H = 18; const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const out = [28, 24, 30], skin = [240, 200, 150], legs = [48, 48, 64];
+    const R = (x, y, w, h, col) => { ctx.fillStyle = 'rgb(' + this.cl(col[0]) + ',' + this.cl(col[1]) + ',' + this.cl(col[2]) + ')'; ctx.fillRect(x, y, w, h); };
+    R(4, 1, 6, 6, out);
+    R(3, 6, 8, 9, out);
+    R(4, 14, 3, 4, out); R(8, 14, 3, 4, out);
+    R(5, 2, 4, 4, skin);
+    R(4, 7, 6, 6, body);
+    R(3, 8, 1, 4, body); R(10, 8, 1, 4, body);
+    R(5, 14, 2, 3, legs); R(8, 14, 2, 3, legs);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(7, 7, 3, 6);
+    return c;
+  }
+
+  drawScene() {
+    const sd = (this.props.seed | 0) * 17;
+    const W = 48, H = 12, T = 24; const cvW = W * T, cvH = H * T;
+    const builds = [
+      { type: 'storehouse', tx: 20, ty: 5 },
+      { type: 'woodcutter', tx: 26, ty: 3 },
+      { type: 'woodcutter', tx: 33, ty: 6 },
+      { type: 'quarry', tx: 40, ty: 6 }
+    ];
+    const grid = new Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let t = 'grass';
+      const dLake = Math.hypot(x - 8, y - 6);
+      const lakeEdge = 4 + (this.vnoise(x * 0.3, y * 0.3, 2 + sd) - 0.5) * 3;
+      if (dLake < lakeEdge) t = 'water';
+      else {
+        if (dLake < lakeEdge + 1.3) t = 'dirt';
+        const dFor = Math.hypot((x - 30) * 0.95, (y - 5) * 1.2);
+        const forEdge = 5.2 + (this.vnoise(x * 0.4, y * 0.4, 3 + sd) - 0.5) * 4;
+        const dSt = Math.hypot(x - 42, y - 8);
+        const stEdge = 3 + (this.vnoise(x * 0.5, y * 0.5, 4 + sd) - 0.5) * 2.4;
+        if (dFor < forEdge) t = 'forest';
+        else if (dSt < stEdge) t = 'stone';
+        else if (this.vnoise(x * 0.55, y * 0.55, 21 + sd) > 0.9) t = 'forest';
+        else if (this.vnoise(x * 0.55, y * 0.55, 23 + sd) > 0.92) t = 'stone';
+      }
+      grid[y * W + x] = t;
+    }
+    for (const b of builds) for (let dy = -1; dy < 3; dy++) for (let dx = -1; dx < 3; dx++) {
+      const xx = b.tx + dx, yy = b.ty + dy;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      if (dx >= 0 && dx < 2 && dy >= 0 && dy < 2) grid[yy * W + xx] = 'grass';
+      else if (grid[yy * W + xx] === 'forest' || grid[yy * W + xx] === 'stone') grid[yy * W + xx] = 'grass';
+    }
+    const d = document.getElementById('scene-canvas'); if (!d) return;
+    const ctx = d.getContext('2d');
+    const img = ctx.createImageData(cvW, cvH);
+    for (let py = 0; py < cvH; py++) for (let px = 0; px < cvW; px++) {
+      const t = grid[((py / T) | 0) * W + ((px / T) | 0)];
+      const col = this.terrainColor(t, px, py);
+      const i = (py * cvW + px) * 4;
+      img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (this.props.showSceneGrid) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x++) { ctx.beginPath(); ctx.moveTo(x * T + 0.5, 0); ctx.lineTo(x * T + 0.5, cvH); ctx.stroke(); }
+      for (let y = 0; y <= H; y++) { ctx.beginPath(); ctx.moveTo(0, y * T + 0.5); ctx.lineTo(cvW, y * T + 0.5); ctx.stroke(); }
+    }
+    for (const b of builds) ctx.drawImage(this.buildingCanvas(b.type), b.tx * T, b.ty * T);
+    const cit = this.citizenCanvas();
+    const pts = [[23, 4], [25, 5], [28, 3], [31, 6], [35, 7], [38, 5], [21, 7], [44, 8]];
+    for (const p of pts) ctx.drawImage(cit, p[0] * T + 5, p[1] * T + 3);
+
+    const z = document.getElementById('zoom-canvas');
+    if (z) {
+      const zc = z.getContext('2d');
+      zc.imageSmoothingEnabled = false;
+      zc.clearRect(0, 0, z.width, z.height);
+      zc.drawImage(d, 28 * T, 2 * T, 12 * T, 6 * T, 0, 0, z.width, z.height);
+    }
+  }
+
+  blit(id, src) {
+    const d = document.getElementById(id); if (!d) return;
+    const ctx = d.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, d.width, d.height);
+    ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, d.width, d.height);
+  }
+
+  setText(id, txt) { const e = document.getElementById(id); if (e) e.textContent = txt; }
+
+  applyLabels(T, name) {
+    this.setText('pal-name', name);
+    this.setText('code-name', name);
+    this.setText('hex-water', this.toHex(T.water));
+    this.setText('hex-grass', this.toHex(T.grass));
+    this.setText('hex-dirt', this.toHex(T.dirt));
+    this.setText('hex-forest', this.toHex(T.canopy) + ' + ' + this.toHex(T.trunk));
+    this.setText('hex-stone', this.toHex(T.rock) + ' / ' + this.toHex(T.rockEdge));
+    this.setText('hex-store', this.toHex(T.store));
+    this.setText('hex-wood', this.toHex(T.wood));
+    this.setText('hex-quarry', this.toHex(T.quarry));
+    this.setText('hex-citizen', this.toHex(T.citizen));
+    this.setText('rgb-water', T.water.join(','));
+    this.setText('rgb-grass', T.grass.join(','));
+    this.setText('rgb-dirt', T.dirt.join(','));
+    this.setText('code-water', this.pad3(T.water));
+    this.setText('code-grass', this.pad3(T.grass));
+    this.setText('code-dirt', this.pad3(T.dirt));
+    this.setText('code-forest', T.canopy.join(','));
+    this.setText('code-stone', T.rock.join(','));
+    this.setText('code-citizen', T.citizen.join(','));
+    const grassHex = this.toHex(T.grass);
+    document.querySelectorAll('[data-grass]').forEach(e => { e.style.background = grassHex; });
+    const hw = document.getElementById('hud-wood'); if (hw) hw.style.background = this.toHex(T.wood);
+    const hs = document.getElementById('hud-stone'); if (hs) hs.style.background = this.toHex(T.rock);
+    const hc = document.getElementById('hud-cit'); if (hc) hc.style.background = this.toHex(T.citizen);
+    const pw = document.getElementById('pop-word'); if (pw) pw.style.color = this.toHex(T.citizen);
+  }
+
+  drawAll() {
+    const themes = this.themes();
+    const name = themes[this.props.palette] ? this.props.palette : 'Verts naturels';
+    this.T = themes[name];
+    this.blit('tile-water', this.terrainCanvas('water', 72, 72, 120, 48));
+    this.blit('tile-grass', this.terrainCanvas('grass', 72, 72, 216, 24));
+    this.blit('tile-dirt', this.terrainCanvas('dirt', 72, 72, 312, 120));
+    this.blit('tile-forest', this.terrainCanvas('forest', 72, 72, 0, 0));
+    this.blit('tile-stone', this.terrainCanvas('stone', 72, 72, 48, 96));
+    this.blit('b-store', this.buildingCanvas('storehouse'));
+    this.blit('b-wood', this.buildingCanvas('woodcutter'));
+    this.blit('b-quarry', this.buildingCanvas('quarry'));
+    this.blit('citizen-canvas', this.citizenCanvas());
+    this.drawScene();
+    this.applyLabels(this.T, name);
+  }
+
+  componentDidMount() { this.drawAll(); }
+  componentDidUpdate(p) {
+    if (p.palette !== this.props.palette || p.seed !== this.props.seed || p.showSceneGrid !== this.props.showSceneGrid) this.drawAll();
+  }
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

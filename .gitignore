@@ -1,0 +1,32 @@
+# Build output
+build/
+out/
+cmake-build-*/
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+CMakeUserPresets.json
+CMakeSettings.json
+.cache/
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Compiled objects / binaries
+*.o
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.dll
+*.lib
+*.a
+*.so
+*.dylib
